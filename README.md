@@ -47,6 +47,12 @@ Smoke test :
 APP_BASE_URL=http://localhost:3000 npm run test:smoke
 ```
 
+Test E2E :
+
+```bash
+APP_BASE_URL=http://localhost:3000 npm run test:e2e
+```
+
 ## Endpoints
 
 ### `GET /`
@@ -91,6 +97,7 @@ Reponse :
 |-- package-lock.json
 |-- package.json
 |-- scripts
+|   |-- e2e-test.js
 |   `-- smoke-test.js
 |-- src
 |   |-- index.js

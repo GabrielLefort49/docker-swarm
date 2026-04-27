@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 env:
@@ -11,11 +12,10 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  test-build-push:
+  test:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
 
     steps:
       - name: Checkout repository
@@ -27,8 +27,73 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Run tests
+      - name: Run unit tests
         run: npm test
+
+      - name: Validate Swarm stack file
+        run: IMAGE_REF=ghcr.io/example/docker-swarm-api:test docker compose -f stack.yml config >/dev/null
+
+  docker-validation:
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build local Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: docker-swarm-api:ci
+
+      - name: Check image content
+        run: |
+          docker run --rm --entrypoint sh docker-swarm-api:ci -c "find /app -maxdepth 3 -type f | sort"
+
+      - name: Start container
+        run: docker run -d --rm -p 3000:3000 --name docker-swarm-api-ci docker-swarm-api:ci
+
+      - name: Wait for container health endpoint
+        run: |
+          for attempt in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container did not become ready in time."
+          exit 1
+
+      - name: Run smoke test against container
+        run: APP_BASE_URL=http://127.0.0.1:3000 npm run test:smoke
+
+      - name: Run end-to-end test against container
+        run: APP_BASE_URL=http://127.0.0.1:3000 npm run test:e2e
+
+      - name: Container diagnostics
+        if: always()
+        run: |
+          docker logs docker-swarm-api-ci || true
+          docker rm -f docker-swarm-api-ci || true
+
+  publish:
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - docker-validation
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Log in to GHCR
         uses: docker/login-action@v3

@@ -114,6 +114,19 @@ jobs:
           echo "Service did not converge to the expected image or replica count."
           exit 1
 
+      - name: Check Swarm task states
+        shell: bash
+        env:
+          DOCKER_HOST: ssh://${{ secrets.SWARM_MANAGER_USER }}@${{ secrets.SWARM_MANAGER_HOST }}
+          DOCKER_SSH_COMMAND: ssh -i $HOME/.ssh/swarm_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts
+        run: |
+          RUNNING_COUNT="$(docker service ps "${{ env.SERVICE_NAME }}" --filter desired-state=running --format '{{.CurrentState}}' | grep -c '^Running' || true)"
+          if [ "$RUNNING_COUNT" -lt 3 ]; then
+            echo "Expected 3 running tasks, got $RUNNING_COUNT"
+            docker service ps "${{ env.SERVICE_NAME }}" --no-trunc
+            exit 1
+          fi
+
       - name: Smoke test deployed service
         shell: bash
         env:
