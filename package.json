@@ -1,0 +1,16 @@
+{
+  "name": "docker-swarm-api",
+  "version": "1.0.0",
+  "description": "Minimal Node.js API prepared for containerized deployment on Docker Swarm.",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/server.test.js",
+    "test:smoke": "node scripts/smoke-test.js"
+  }
+}
