@@ -17,7 +17,9 @@ async function main() {
   assert.equal(typeof rootBody.hostname, 'string', 'GET / must return a hostname string');
   assert.ok(rootBody.hostname.length > 0, 'hostname must not be empty');
 
-  console.log(`Smoke test passed for ${baseUrl}`);
+  console.log('Smoke test OK');
+  console.log(`GET /health -> ${healthResponse.status}`);
+  console.log(`GET / -> hostname=${rootBody.hostname}`);
 }
 
 main().catch((error) => {

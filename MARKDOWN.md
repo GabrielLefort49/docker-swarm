@@ -1,7 +1,5 @@
 # Questions et reponses
 
-Ce fichier regroupe les reponses attendues aux questions du TP afin de garder le `README.md` centre sur l'installation, l'execution et l'exploitation du projet.
-
 ## Partie A - API Node.js
 
 ### Comment recuperer le hostname dans Node.js ?
@@ -17,24 +15,22 @@ Dans un conteneur, si l'application ecoute seulement sur `localhost`, Docker peu
 
 ## Partie B - Conteneurisation Docker
 
-### Pourquoi ce Dockerfile est adapte a la prod ?
+### Pourquoi ce Dockerfile convient pour la prod ?
 
 - l'image est reproductible grace a `package-lock.json` et `npm ci`
 - le cache de build est optimise en copiant d'abord `package.json` et `package-lock.json`
 - seuls les fichiers necessaires a l'execution sont copies dans l'image finale
 - le processus applicatif ne tourne pas en root
-- un probe de sante simple est deja prevu pour faciliter Docker et Swarm
 
-### Quels fichiers doivent absolument etre ignores ? Pourquoi ?
+### Quels fichiers faut-il vraiment ignorer ? Pourquoi ?
 
 Fichiers a ignorer absolument :
 
-- `node_modules` : ils sont specifiques a la machine hote et doivent etre reconstruits proprement dans l'image
-- `.git` : inutile dans l'image et augmente fortement le contexte de build
-- `.env` et variantes : ils peuvent contenir des secrets qui ne doivent jamais entrer dans le contexte Docker
-- `test` : les tests ne sont pas necessaires a l'execution de l'application en production
-- logs et sorties de couverture : artefacts de developpement sans valeur pour l'image finale
-
+- `node_modules`
+- `.git`
+- `.env` 
+- `test` 
+- logs et sorties de couverture 
 Pourquoi :
 
 - pour reduire la taille du contexte de build
@@ -61,7 +57,7 @@ Points a verifier :
 
 ## Partie C - Registry d'images
 
-### Quelle strategie de tags adoptez-vous : `latest`, SHA, semver ?
+### Quelle strategie de tags choisir : `latest`, SHA, semver ?
 
 La strategie retenue combine :
 
@@ -77,7 +73,7 @@ ghcr.io/owner/repo:sha-3f6d9b1f5d3f8c1e2a4b6c7d8e9f0a1b2c3d4e5f
 
 Si un versionnement applicatif formel apparait plus tard, on pourra ajouter des tags semver en plus, par exemple `1.2.0`, mais sans remplacer le tag SHA.
 
-### Pourquoi un tag immuable est preferable pour un deploiement fiable ?
+### Pourquoi un tag immuable est preferable ?
 
 Un tag immuable comme un SHA de commit est preferable pour un deploiement fiable car :
 
@@ -121,7 +117,7 @@ Le flux important est le suivant :
 - le manager applique ensuite les changements au cluster Swarm
 - les noeuds du cluster tirent l'image depuis le registre si necessaire
 
-### Quel mecanisme d'authentification est utilise ?
+### Quelle authentification est utilisee ?
 
 L'authentification recommandee repose sur une cle SSH dediee au deploiement.
 
@@ -149,7 +145,7 @@ Avec cette approche, le seul port a exposer vers le runner est :
 
 Il n'est pas necessaire d'exposer l'API Docker distante en `2375/tcp` ou `2376/tcp` au runner si l'on pilote Docker via SSH.
 
-### Quels sont les risques et les mitigations ?
+### Quels sont les risques et comment les limiter ?
 
 Risque : vol ou fuite de la cle SSH de deploiement
 
@@ -224,7 +220,7 @@ C'est important car :
 
 ## Partie E - Deploiement Swarm
 
-### Comment Swarm gere-t-il un rolling update ?
+### Comment Swarm gere un rolling update ?
 
 Swarm compare l'etat desire de la stack avec l'etat courant du service puis remplace progressivement les taches existantes selon la politique declaree dans `deploy.update_config`.
 

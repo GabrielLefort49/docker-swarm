@@ -12,8 +12,9 @@ const server = createServer();
 server.listen(port, host, () => {
   console.log(JSON.stringify({
     level: 'info',
-    message: 'server_started',
+    event: 'server_started',
     host,
-    port
+    port,
+    time: new Date().toISOString()
   }));
 });

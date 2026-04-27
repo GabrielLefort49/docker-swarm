@@ -1,6 +1,6 @@
 # API Node.js minimale pour Docker Swarm
 
-Cette partie du projet fournit une API HTTP minimale, prete a etre conteneurisee et ensuite integree dans une pipeline CI/CD.
+Petit projet Node.js prevu pour etre build, pousse dans un registre puis deploie sur un cluster Docker Swarm via GitHub Actions.
 
 ## Prerequis
 
@@ -12,7 +12,7 @@ Cette partie du projet fournit une API HTTP minimale, prete a etre conteneurisee
 npm install
 ```
 
-Cette commande ne telecharge aucune dependance applicative car le projet utilise uniquement les modules natifs de Node.js, mais elle reste utile pour les workflows habituels.
+Le projet n'utilise pas de dependance externe, mais `npm install` permet quand meme de garder un fonctionnement classique.
 
 ## Lancement
 
@@ -41,7 +41,7 @@ Sous PowerShell :
 npm.cmd test
 ```
 
-Smoke test de deploiement :
+Smoke test :
 
 ```bash
 APP_BASE_URL=http://localhost:3000 npm run test:smoke
@@ -69,10 +69,10 @@ Reponse :
 }
 ```
 
-## Reponses stables
+## Format des reponses
 
-- `GET /` retourne toujours un JSON contenant la cle `hostname`
-- `GET /health` retourne toujours un JSON contenant la cle `status`
+- `GET /` retourne un JSON avec `hostname`
+- `GET /health` retourne un JSON avec `status`
 - Les routes inconnues retournent aussi du JSON :
 
 ```json
@@ -100,11 +100,11 @@ Reponse :
     `-- server.test.js
 ```
 
-## Conteneurisation Docker
+## Docker
 
 ### Dockerfile
 
-Le projet utilise un `Dockerfile` de production avec les choix suivants :
+Le `Dockerfile` est pense pour un usage simple en prod :
 
 - image de base epinglee : `node:24.11.0-alpine`
 - repertoire de travail dedie : `/app`
@@ -120,24 +120,24 @@ Le projet utilise un `Dockerfile` de production avec les choix suivants :
 docker build -t docker-swarm-api:latest .
 ```
 
-### Execution locale du conteneur
+### Lancer le conteneur en local
 
 ```bash
 docker run --rm -p 3000:3000 -e PORT=3000 docker-swarm-api:latest
 ```
 
-Puis :
+Ensuite :
 
 ```bash
 curl http://localhost:3000/
 curl http://localhost:3000/health
 ```
 
-## Registry d'images
+## Registre d'images
 
 ### Choix du registre
 
-Le projet cible `ghcr.io`, le registre de conteneurs de GitHub.
+Le registre choisi est `ghcr.io`.
 
 Le workflow CI est defini dans [.github/workflows/ci.yml](c:\Users\gabri\Documents\Cours\Docker%20Swarm\.github\workflows\ci.yml).
 
@@ -150,7 +150,7 @@ A chaque push sur `main`, le workflow :
 - construit l'image Docker
 - pousse l'image dans `ghcr.io`
 
-### Pre-requis GitHub pour que le push fonctionne
+### Ce qu'il faut cote GitHub
 
 - le workflow doit avoir la permission `packages: write`
 - le package GitHub Container Registry doit etre autorise pour le repository
@@ -169,13 +169,13 @@ Dans ce projet, la solution recommandee pour la suite est :
 - image potentiellement privee
 - deploiement Swarm avec transmission de l'authentification registry au moment du `docker stack deploy` ou `docker service update`
 
-## Acces distant au cluster Swarm
+## Acces au cluster Swarm
 
 ### Approche retenue
 
 L'approche choisie est `Docker context via SSH`.
 
-Exemple conceptuel :
+Exemple :
 
 ```bash
 docker context create swarm-prod --docker "host=ssh://deploy@manager.example.com"
@@ -183,13 +183,13 @@ docker --context swarm-prod info
 docker --context swarm-prod stack deploy --with-registry-auth -c stack.yml app
 ```
 
-## Deploiement Swarm
+## Stack Swarm
 
 ### Fichier de stack
 
-Le deploiement Swarm est decrit dans [stack.yml](c:\Users\gabri\Documents\Cours\Docker%20Swarm\stack.yml).
+La stack est definie dans [stack.yml](c:\Users\gabri\Documents\Cours\Docker%20Swarm\stack.yml).
 
-La stack definit :
+Elle contient :
 
 - un service `api`
 - `3` replicas
@@ -198,14 +198,14 @@ La stack definit :
 - une politique de rolling update avec `parallelism: 1`
 - un rollback automatique si la mise a jour echoue
 
-### Proprietes de deploiement
+### Comportement du deploiement
 
 Le deploiement est idempotent :
 
 - relancer `docker stack deploy` avec le meme fichier ne casse pas l'etat existant
 - Swarm reconcilie l'etat courant avec l'etat desire
 
-La mise a jour est progressive :
+La mise a jour se fait progressivement :
 
 - un replica est mis a jour a la fois
 - `order: start-first` essaie de demarrer la nouvelle tache avant d'arreter l'ancienne
@@ -217,9 +217,7 @@ La mise a jour est progressive :
 docker --context swarm-prod stack deploy --with-registry-auth -c stack.yml app
 ```
 
-### Verification
-
-Commandes utiles apres deploiement :
+### Verifications utiles
 
 ```bash
 docker --context swarm-prod stack services app
@@ -227,9 +225,7 @@ docker --context swarm-prod service ps app_api
 docker --context swarm-prod service inspect --pretty app_api
 ```
 
-## Workflow CD
-
-### Fichier de deploiement
+## Deploiement automatique
 
 Le workflow CD est defini dans [.github/workflows/cd.yml](c:\Users\gabri\Documents\Cours\Docker%20Swarm\.github\workflows\cd.yml).
 
@@ -241,7 +237,7 @@ Il :
 - affiche des logs utiles sur les services et les taches
 - echoue si le deploiement, la convergence ou le smoke test echouent
 
-### Secrets GitHub necessaires
+### Secrets GitHub a prevoir
 
 - `SWARM_MANAGER_HOST`
 - `SWARM_MANAGER_USER`
@@ -251,7 +247,7 @@ Il :
 - `GHCR_PULL_TOKEN`
 - `APP_BASE_URL`
 
-### Validation automatique post-deploiement
+### Validation apres deploiement
 
 Le workflow verifie automatiquement :
 
@@ -259,18 +255,18 @@ Le workflow verifie automatiquement :
 - que l'image deployee correspond bien au tag SHA attendu
 - qu'un smoke test HTTP passe sur `GET /health` et `GET /`
 
-## Observabilite minimale
+## Logs et inspection
 
-### Convention de logs
+### Logs
 
 L'application ecrit des logs JSON sur la sortie standard :
 
 - `server_started` au demarrage
 - `http_request` a chaque requete
 
-### Inspection Swarm
+### Etat du service
 
-Pour inspecter l'etat du service :
+Pour verifier l'etat du service :
 
 ```bash
 docker --context swarm-prod stack services app
@@ -279,6 +275,6 @@ docker --context swarm-prod service inspect --pretty app_api
 docker --context swarm-prod service logs app_api
 ```
 
-## Questions et reponses
+## Questions du sujet
 
-Toutes les reponses detaillees au sujet sont regroupees dans [MARKDOWN.md](c:\Users\gabri\Documents\Cours\Docker%20Swarm\MARKDOWN.md).
+Les reponses detaillees sont dans [MARKDOWN.md](c:\Users\gabri\Documents\Cours\Docker%20Swarm\MARKDOWN.md).
